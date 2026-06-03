@@ -37,6 +37,14 @@ resource "aws_cloudfront_distribution" "this" {
     cache_policy_id        = lookup(var.default_cache_behavior, "cache_policy_id", null)
     compress               = lookup(var.default_cache_behavior, "compress", true)
 
+    dynamic "function_association" {
+      for_each = lookup(var.default_cache_behavior, "function_associations", [])
+      content {
+        event_type   = function_association.value.event_type
+        function_arn = function_association.value.function_arn
+      }
+    }
+
     dynamic "forwarded_values" {
       for_each = lookup(var.default_cache_behavior, "cache_policy_id", null) == null ? [1] : []
       content {
