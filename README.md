@@ -3,9 +3,54 @@
 [![CI](https://github.com/PlatformStackPulse/tf-atom-cloudfront-distribution-aws/actions/workflows/ci.yml/badge.svg)](https://github.com/PlatformStackPulse/tf-atom-cloudfront-distribution-aws/actions/workflows/ci.yml)
 ![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.6.0-blueviolet)
 
-## Purpose
+Terraform atom that provisions a single AWS CloudFront distribution (CDN) with cloudposse `tf-label` naming/tagging, S3/custom origins, SPA-friendly custom error responses, optional ACM/HTTPS, WAF association, and geo restrictions.
 
-Terraform atom: AWS CloudFront Distribution - creates a CDN distribution.
+## Features
+
+- **tf-label naming & tagging** — consistent `namespace-stage-name` id and tag set via the `module.this` context.
+- **Toggleable** — `enabled = false` creates no resources (count-gated); all outputs return `null`.
+- **Flexible origins** — list of S3 or custom origins with optional Origin Access Control, origin path, and custom origin config (ports, protocol policy, SSL protocols).
+- **Configurable default cache behavior** — allowed/cached methods, viewer protocol policy, cache policy id, compression, CloudFront Function associations, and legacy forwarded-values fallback.
+- **SPA routing** — custom error responses (e.g. 403/404 → `/index.html`) for single-page apps.
+- **HTTPS** — bring your own ACM certificate (`sni-only`, `TLSv1.2_2021`) or fall back to the default CloudFront certificate.
+- **Security & reach** — WAF Web ACL association, geo restrictions, IPv6, and price class selection.
+
+## Usage
+
+```hcl
+module "cdn" {
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-cloudfront-distribution-aws.git?ref=v1.0.0"
+
+  namespace = "eg"
+  stage     = "prod"
+  name      = "web"
+
+  origins = [
+    {
+      domain_name              = module.origin_bucket.bucket_regional_domain_name
+      origin_id                = "s3-web"
+      origin_access_control_id = module.oac.id
+    }
+  ]
+
+  default_cache_behavior = {
+    allowed_methods        = ["GET", "HEAD"]
+    cached_methods         = ["GET", "HEAD"]
+    target_origin_id       = "s3-web"
+    viewer_protocol_policy = "redirect-to-https"
+  }
+
+  # Optional: SPA routing
+  custom_error_responses = [
+    { error_code = 403, response_page_path = "/index.html", response_code = 200 },
+    { error_code = 404, response_page_path = "/index.html", response_code = 200 },
+  ]
+
+  # Optional: custom domain + HTTPS
+  aliases             = ["app.example.com"]
+  acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/abcd-1234"
+}
+```
 
 ## Module Documentation
 
@@ -79,3 +124,23 @@ Terraform atom: AWS CloudFront Distribution - creates a CDN distribution.
 | <a name="output_hosted_zone_id"></a> [hosted\_zone\_id](#output\_hosted\_zone\_id) | Route53 zone ID for CloudFront alias records |
 | <a name="output_id"></a> [id](#output\_id) | ID of the CloudFront distribution |
 <!-- END_TF_DOCS -->
+
+## Tests
+
+Unit tests run against a **mock AWS provider** — no credentials or real AWS calls.
+They assert on plan-known values only (the tf-label `id`, resource count, input
+pass-throughs), so they are fast and deterministic.
+
+```bash
+# Unit tests (mock provider, no AWS)
+terraform init -backend=false
+terraform test -test-directory=tests/unit
+
+# Or via the Makefile
+make test-unit
+```
+
+Coverage:
+
+- `creates_when_enabled` — one distribution is planned, `enabled` output is true, and the distribution `comment` equals the tf-label id (`eg-test-thing`).
+- `disabled_creates_nothing` — with `enabled = false`, no distribution is planned and the `id`/`arn` outputs are `null`.
