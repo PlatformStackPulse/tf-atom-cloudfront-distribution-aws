@@ -25,7 +25,7 @@ Terraform atom that provisions a single AWS CloudFront distribution (CDN) with c
 
 ```hcl
 module "cdn" {
-  source = "git::https://github.com/PlatformStackPulse/tf-atom-cloudfront-distribution-aws.git?ref=v1.0.0"
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-cloudfront-distribution-aws.git?ref=v1.3.0"
 
   namespace = "eg"
   stage     = "prod"
